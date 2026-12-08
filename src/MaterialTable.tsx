@@ -1,7 +1,7 @@
 import { materialNames } from "./data/materialNames"
 import { productName } from "./integration/labels"
 import { productImage } from "./integration/productImages"
-import { formatRate, unitLabels, type RateUnit } from "./integration/rates"
+import { formatRate } from "./integration/rates"
 import type { ReactNode } from "react"
 
 
@@ -11,13 +11,12 @@ type Props = {
     title: string
     captionContent?: ReactNode
     multiplier?: number
-    unit?: RateUnit
     quantityLabel?: string
     emptyAmount?: number
     layout?: 'rows' | 'columns'
 }
 
-function MaterialTable({ materials, title, captionContent, multiplier = 1, unit = 'per-minute', quantityLabel = '소모량', emptyAmount, layout = 'rows' }: Props) {
+function MaterialTable({ materials, title, captionContent, multiplier = 1, quantityLabel = '소모량', emptyAmount, layout = 'rows' }: Props) {
     const entries = Object.entries(materials)
 
     if (layout === 'columns') {
@@ -29,7 +28,7 @@ function MaterialTable({ materials, title, captionContent, multiplier = 1, unit 
             <div className="material-columns-scroll">
                 <table className="material-table material-table--columns"
                     style={{ minWidth: `${Math.max(columns.length, 4) * 108}px` }}
-                    aria-label={`${title} (${unitLabels[unit]}당)`}>
+                    aria-label={`${title} (분당)`}>
                     <caption>{captionContent ?? title}</caption>
                     {columns.length > 0 && <thead>
                         <tr>{columns.map(([name]) => {
@@ -60,7 +59,7 @@ function MaterialTable({ materials, title, captionContent, multiplier = 1, unit 
             <thead>
                 <tr>
                     <th scope="col">자원</th>
-                    <th scope="col">{quantityLabel} / {unitLabels[unit]}</th>
+                    <th scope="col">{quantityLabel} / 분</th>
                 </tr>
             </thead>
             <tbody>

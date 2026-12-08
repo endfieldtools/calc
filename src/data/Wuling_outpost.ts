@@ -3,18 +3,23 @@ const SkyKingFlats = {
     status: [
         {
             level: 1,
-            baseProduction: 400,
+            baseProduction: 4680,
             productionBonus: 40
         },
         {
             level: 2,
-            baseProduction: 425,
+            baseProduction: 12900,
             productionBonus: 45
         },
         {
             level: 3,
-            baseProduction: 450,
+            baseProduction: 26880,
             productionBonus: 50
+        },
+        {
+            level: 4,
+            baseProduction: 30000,
+            productionBonus: 30
         }
     ],
 
@@ -53,18 +58,23 @@ const CardiacRemedation = {
     status: [
         {
             level: 1,
-            baseProduction: 500,
+            baseProduction: 3300,
             productionBonus: 50
         },
         {
             level: 2,
-            baseProduction: 525,
+            baseProduction: 8400,
             productionBonus: 55
         },
         {
             level: 3,
-            baseProduction: 550,
+            baseProduction: 19500,
             productionBonus: 60
+        },
+        {
+            level: 3,
+            baseProduction: 22800,
+            productionBonus: 30
         }
     ],
 
@@ -103,18 +113,23 @@ const XiranflowCloudseeder = {
     status: [
         {
             level: 1,
-            baseProduction: 600,
+            baseProduction: 2700,
             productionBonus: 60
         },
         {
             level: 2,
-            baseProduction: 625,
+            baseProduction: 6300,
             productionBonus: 65
         },
         {
             level: 3,
-            baseProduction: 650,
+            baseProduction: 14400,
             productionBonus: 70
+        },
+        {
+            level: 4,
+            baseProduction: 24000,
+            productionBonus: 30
         }
     ],
 

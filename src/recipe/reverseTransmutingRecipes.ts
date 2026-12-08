@@ -7,6 +7,7 @@ export interface TransmutingRecipe extends Recipe {
     yieldQuantity: [number]
 }
 
+/** Reverse material IDs together with their quantities; keep operating rates and duration. */
 export function reverseTransmutingRecipes(
     recipes: readonly TransmutingRecipe[],
     direction: 'gas-to-liquid' | 'gas-to-solid',
@@ -15,7 +16,9 @@ export function reverseTransmutingRecipes(
         ...recipe,
         name: recipe.require[0],
         direction,
-        require: recipe.yield,
-        yield: recipe.require
+        require: [...recipe.yield],
+        requireCost: [...recipe.yieldQuantity],
+        yield: [...recipe.require],
+        yieldQuantity: [...recipe.requireCost]
     }))
 }

@@ -16,13 +16,13 @@ export const regionResourceInputItems: Record<number, readonly ResourceInputItem
     0: resourceInputItems.filter(item => ['originium', 'amethyst', 'ferrium'].includes(item.key)),
     1: resourceInputItems.filter(item => item.key !== 'amethyst'),
 }
-/** Applied input values are stored as units per second, independently of display units. */
+/** Inputs are displayed per minute and stored per second for the calculation engine. */
 export type ResourceInputValues = Record<ResourceInputKey, number>
 
 /**
  * Edit each region's built-in version and maximum values here.
  * Region IDs: 0 = 협곡, 1 = 무릉. Omit resources hidden in that region.
- * All perMinute values below are units PER MINUTE (not per hour or per second).
+ * All perMinute values below are units PER MINUTE.
  * The version maximum popup previews these values before the user applies them.
  */
 export const regionVersionResourceMaximum: Partial<Record<number, {

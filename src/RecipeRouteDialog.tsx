@@ -4,7 +4,7 @@ import type { Product } from './data/ProductCatalog'
 import { baseRate, calculationOptions, type RecipeChoiceHistory } from './integration/productionPlan'
 import { facilityName, productName } from './integration/labels'
 import { productImage } from './integration/productImages'
-import { displayRate, formatRate, unitLabels, type RateUnit } from './integration/rates'
+import { toPerMinute, formatRate } from './integration/rates'
 import { calculateResources, environmentContextKey, getRecipeCandidates, isRecipeAvailable, type CalculationResult, type RecipeCandidate } from './Utility/calculateRecipeResources'
 import type { EnvironmentSettings } from './recipe/types'
 import { calculateEnvironmentSupply } from './integration/environmentSupply'
@@ -14,11 +14,11 @@ type Props = {
     goods: Product
     rowIndex: number
     perSecond: number | null
-    unit: RateUnit
     recipeChoices: Record<string, string>
     environments?: EnvironmentSettings
     recipeChoiceHistory?: RecipeChoiceHistory
     environmentSupplyChoices?: Record<string, string>
+    recycleByproducts?: boolean
     onApply: (choices: Record<string, string>, complete: boolean, environments: EnvironmentSettings,
         history: RecipeChoiceHistory, environmentSupplyChoices: Record<string, string>) => void
     onClose: () => void
@@ -50,28 +50,28 @@ function RecipeCard({ candidate, selected, single, available, name, onSelect }: 
             {candidate.environmentRequirements.map(condition => `${condition.id} ${condition.state === 'present' ? '조성 필요' : '미조성 필요'}`).join(' · ')}
             {!available && ' · 현재 환경에서 사용 불가'}
         </span>}
-        <div className="route-process">
+        <div className="route-process" data-operating={!!candidate.operatingInputs?.length}>
             <div><span className="route-caption">투입물</span><Materials products={candidate.require} quantities={candidate.requireCost} /></div>
+            {!!candidate.operatingInputs?.length && <div className="route-operating">
+                <span className="route-caption">가동 자원</span>
+                <Materials products={candidate.operatingInputs.map(input => input.product)}
+                    quantities={candidate.operatingInputs.map(input => input.perSecond * candidate.duration)} />
+            </div>}
             <span className="route-arrow" aria-label="변환">→</span>
             <div><span className="route-caption">산출물</span><Materials products={candidate.yield} quantities={candidate.yieldQuantity} /></div>
         </div>
         <p className="route-cycle">1회 가동 · {formatRate(candidate.duration)}초 · 수량은 1회 기준</p>
-        {!!candidate.operatingInputs?.length && <div className="route-operating">
-            <span className="route-caption">가동 자원 / 회</span>
-            <Materials products={candidate.operatingInputs.map(input => input.product)}
-                quantities={candidate.operatingInputs.map(input => input.perSecond * candidate.duration)} />
-        </div>}
     </label>
 }
 
 /** Kept separate from the native dialog so route cards can also be inspected without a browser. */
-export function RecipeRouteContent({ goods, rowIndex, perSecond, unit, recipeChoices, environments = {},
-    recipeChoiceHistory = {}, environmentSupplyChoices = {}, onApply, onClose }: Props) {
+export function RecipeRouteContent({ goods, rowIndex, perSecond, recipeChoices, environments = {},
+    recipeChoiceHistory = {}, environmentSupplyChoices = {}, recycleByproducts = false, onApply, onClose }: Props) {
     const [draft, setDraft] = useState(() => ({ choices: { ...recipeChoices }, environments: { ...environments }, history: { ...recipeChoiceHistory } }))
     const [gasChoices, setGasChoices] = useState(() => ({ ...environmentSupplyChoices }))
     const headingId = useId()
     const contextId = useId()
-    const preview = calculateResources(goods.productId, baseRate(goods), calculationOptions(draft.choices, draft.environments))
+    const preview = calculateResources(goods.productId, baseRate(goods), calculationOptions(draft.choices, draft.environments, recycleByproducts))
     const environmentPreview = calculateEnvironmentSupply(preview.environmentIds, gasChoices)
     const cyclic = new Set(preview.cyclicDependencies.flat())
     const groups = [
@@ -106,8 +106,9 @@ export function RecipeRouteContent({ goods, rowIndex, perSecond, unit, recipeCho
         <div className="route-dialog-body" role="region" aria-labelledby={headingId} aria-describedby={contextId}>
             <div className="route-product-context">
                 {goods.image && <img src={goods.image} alt="" />}
-                <div><strong>{goods.name}</strong><p>목표 생산량 {perSecond === null ? '입력 확인 필요' : `${formatRate(displayRate(perSecond, unit))} / ${unitLabels[unit]}`}</p></div>
+                <div><strong>{goods.name}</strong><p>목표 생산량 {perSecond === null ? '입력 확인 필요' : `${formatRate(toPerMinute(perSecond))} / 분`}</p></div>
             </div>
+            {recycleByproducts && <p className="calculation-note">이 창은 해당 항목만 미리 계산합니다. 항목 간 부산물 재활용은 경로 적용 후 전체 생산 설정에서 반영합니다.</p>}
             {groups.map(({ product, candidates }) => {
                 const environmentIds = [...new Set(candidates.flatMap(candidate => candidate.environmentRequirements?.map(condition => condition.id) ?? []))]
                 const activeEnvironment = draft.environments[product] ?? ''
@@ -122,7 +123,7 @@ export function RecipeRouteContent({ goods, rowIndex, perSecond, unit, recipeCho
                         {environmentIds.map(id => <option key={id} value={id}>{id}</option>)}
                     </select>
                 </label>}
-                {cyclic.has(product) && <p className="route-warning">현재 선택이 순환 경로에 포함됩니다. 다른 공급 경로를 선택해 주세요.</p>}
+                {cyclic.has(product) && <p className="route-warning">현재 선택으로는 계산을 완료할 수 없습니다. 다른 공급 경로를 선택해 주세요.</p>}
                 {candidates.length ? <div className="route-candidates">{candidates.map(candidate => <RecipeCard key={candidate.key}
                     candidate={candidate} single={candidates.length === 1} selected={selectedKey === candidate.key}
                     available={isRecipeAvailable(candidate, activeEnvironment)}
@@ -134,7 +135,7 @@ export function RecipeRouteContent({ goods, rowIndex, perSecond, unit, recipeCho
                 <p className="calculation-note">사용 중인 환경의 최소 투입 기준입니다. 환경 설비 수를 곱하거나 전체 생산 소모량에 합산하지 않습니다.</p>
                 {environmentResourceDefinitions.filter(environment => preview.environmentIds.includes(environment.id)).map(environment =>
                     <p className="route-environment-condition" key={environment.id}>{environment.id}: {environment.minimumInputs.map(input =>
-                        `${productName(input.product)} ${formatRate(displayRate(input.perSecond, unit))}/${unitLabels[unit]}`).join(' + ')}</p>)}
+                        `${productName(input.product)} ${formatRate(toPerMinute(input.perSecond))}/분`).join(' + ')}</p>)}
                 {environmentPreview.recipeOptions.map(choice => {
                     const candidates = getRecipeCandidates(choice.product)
                     return <fieldset className="route-group" key={choice.product}>
@@ -146,13 +147,11 @@ export function RecipeRouteContent({ goods, rowIndex, perSecond, unit, recipeCho
                     </fieldset>
                 })}
                 {environmentPreview.dataIssues.map(issue => <p className="route-warning" key={issue}>{issue}</p>)}
-                {environmentPreview.cyclicDependencies.map(cycle => <p className="route-warning" key={JSON.stringify(cycle)}>{cycle.map(productName).join(' → ')}</p>)}
             </section>}
-            {preview.cyclicDependencies.map(cycle => <p className="route-warning" key={JSON.stringify(cycle)}>{cycle.map(productName).join(' → ')}</p>)}
             {preview.dataIssues.map(issue => <p className="route-warning" key={issue}>{issue}</p>)}
         </div>
         <footer className="route-dialog-footer">
-            <p role="status">{preview.complete && (environmentPreview?.complete ?? true) ? '경로 선택 완료' : preview.cyclicDependencies.length ? '순환 경로를 확인해 주세요.' : '환경 조건과 추가 공급 경로를 확인해 주세요.'}</p>
+            <p role="status">{preview.complete && (environmentPreview?.complete ?? true) ? '경로 선택 완료' : '환경 조건과 추가 공급 경로를 확인해 주세요.'}</p>
             <div><button type="button" onClick={onClose}>취소</button><button type="button" className="route-apply" onClick={apply}>경로 적용</button></div>
         </footer>
     </>

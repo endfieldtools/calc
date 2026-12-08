@@ -1,11 +1,22 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import './App.css'
 import Overall from './Overall'
 import RegionProvider from './RegionProvider'
+import { regionGoodsData } from './data/RegionGoodsData'
+import { createRegionSettings, type RegionSettings, type UpdateRegionSettings } from './integration/calculatorSettings'
 
 function App() {
 
   const [regionId, setRegionId] = useState(0)
+  const [settingsByRegion, setSettingsByRegion] = useState<Record<number, RegionSettings>>(() =>
+    Object.fromEntries(regionGoodsData.map((_, id) => [id, createRegionSettings(id)])))
+  const updateRegionSettings = useCallback<UpdateRegionSettings>(update => {
+    setSettingsByRegion(previous => {
+      const current = previous[regionId]
+      const updated = update(current)
+      return updated === current ? previous : { ...previous, [regionId]: updated }
+    })
+  }, [regionId])
 
   return (
     <RegionProvider regionId = {regionId}>
@@ -36,7 +47,7 @@ function App() {
           </nav>
         </header>
         <main id="main-content" className="app-main" tabIndex={-1}>
-          <Overall key={regionId} />
+          <Overall key={regionId} settings={settingsByRegion[regionId]} onSettingsChange={updateRegionSettings} />
         </main>
       </div>
     </RegionProvider>

@@ -42,7 +42,7 @@ export const LGTransmutingUnitLiquidToGas = {
         {
             name: 'heavyXiragen',
             direction: 'liquid-to-gas',
-            require: ['liquid heavy xiragen'],
+            require: ['liquid heavy xiranite'],
             requireCost: [2],
             operatingInputs: [
                 { product: 'liquid xiranite', perSecond: 0.1 }

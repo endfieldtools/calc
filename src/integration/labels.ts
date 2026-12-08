@@ -93,7 +93,7 @@ const productNames: Record<string, string> = {
     'cuprium gas': '기체 적동',
     'hetonite gas': '기체 혁동',
     'pyrrolite gas': '기체 작동',
-    'equiprium gas': '기체 형동',
+    'equprium gas': '기체 형동',
     'equiragen': '기체 형식양',
     'turbid lucidolite gas': '탁한 기체 휘동',
     'clean lucidolite gas': '맑은 기체 휘동',

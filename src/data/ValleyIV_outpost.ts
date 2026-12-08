@@ -3,19 +3,25 @@ const RefugeeCamp = {
     status: [
         {
             level: 1,
-            baseProduction: 100,
+            baseProduction: 2940,
             productionBonus: 20
         },
         {
             level: 2,
-            baseProduction: 125,
-            productionBonus: 25
+            baseProduction: 4200,
+            productionBonus: 20
         },
         {
             level: 3,
-            baseProduction: 150,
-            productionBonus: 30
+            baseProduction: 13320,
+            productionBonus: 20
+        },
+        {
+            level: 4,
+            baseProduction: 20820,
+            productionBonus: 20
         }
+
 
     ],
 
@@ -55,18 +61,23 @@ const InfraStation = {
     status: [
         {
             level: 1,
-            baseProduction: 200,
-            productionBonus: 30
+            baseProduction: 4260,
+            productionBonus: 20
         },
         {
             level: 2,
-            baseProduction: 225,
-            productionBonus: 35
+            baseProduction: 11400,
+            productionBonus: 20
         },
         {
             level: 3,
-            baseProduction: 250,
-            productionBonus: 40
+            baseProduction: 22560,
+            productionBonus: 20
+        },
+        {
+            level: 4,
+            baseProduction: 27840,
+            productionBonus: 20
         }
     ],
 
@@ -105,18 +116,23 @@ const ReconstructionHQ = {
     status: [
         {
             level: 1,
-            baseProduction: 300,
-            productionBonus: 40
+            baseProduction: 7370,
+            productionBonus: 20
         },
         {
             level: 2,
-            baseProduction: 325,
-            productionBonus: 45
+            baseProduction: 17340,
+            productionBonus: 20
         },
         {
             level: 3,
-            baseProduction: 350,
-            productionBonus: 50
+            baseProduction: 26160,
+            productionBonus: 20
+        },
+        {
+            level: 4,
+            baseProduction: 42840,
+            productionBonus: 20
         }
     ],
 
@@ -133,19 +149,19 @@ const ReconstructionHQ = {
         },
         {
             level: 1,
-            bonus: 5
+            bonus: 0
         },
         {
             level: 2,
-            bonus: 10
+            bonus: 0
         },
         {
             level: 3,
-            bonus: 15
+            bonus: 0
         },
         {
             level: 4,
-            bonus: 20
+            bonus: 0
         }
     ]   
 }

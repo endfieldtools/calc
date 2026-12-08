@@ -17,6 +17,9 @@ registerHooks({
         return nextResolve(specifier, context)
     },
     load(url, context, nextLoad) {
+        if (/\.(png|jpe?g|webp|svg|gif)$/.test(url)) {
+            return { format: 'module', source: `export default ${JSON.stringify(url)}`, shortCircuit: true }
+        }
         if (/\.tsx?$/.test(url)) {
             const source = ts.transpileModule(readFileSync(new URL(url), 'utf8'), {
                 fileName: fileURLToPath(url),

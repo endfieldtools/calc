@@ -15,7 +15,7 @@ const heavyXiragen_stableENV = {
     require: ['xiragen', 'separator core'],
     requireCost: [2, 1],
     yield: ['heavy xiragen'],
-    yieldQuantity: [1],
+    yieldQuantity: [2],
     duration: 2,
     environmentRequirements: [
         { id: 'stableENV', state: 'present' }
@@ -37,7 +37,7 @@ const hetoniteGas_stableENV = {
     require: ['cuprium gas', 'separator core'],
     requireCost: [2, 1],
     yield: ['hetonite gas'],
-    yieldQuantity: [1],
+    yieldQuantity: [2],
     duration: 2,
     environmentRequirements: [
         { id: 'stableENV', state: 'present' }

@@ -1,19 +1,7 @@
 import type { ProductRate } from '../Utility/calculateRecipeResources'
 
-export type RateUnit = 'per-minute' | 'per-hour'
-
-export const secondsPerUnit: Record<RateUnit, number> = {
-    'per-minute': 60,
-    'per-hour': 3600,
-}
-
-export const unitLabels: Record<RateUnit, string> = {
-    'per-minute': '분',
-    'per-hour': '시간',
-}
-
-export function displayRate(perSecond: number, unit: RateUnit) {
-    return perSecond * secondsPerUnit[unit]
+export function toPerMinute(perSecond: number) {
+    return perSecond * 60
 }
 
 /** Compare unrounded rates, allowing only floating-point arithmetic noise. */
@@ -23,8 +11,8 @@ export function compareResourceRates(consumption: number, supplied: number): 'ov
     return consumption > supplied ? 'over' : 'under'
 }
 
-export function multiplierFromRate(input: string, basePerSecond: number, unit: RateUnit) {
-    return input.trim() === '' ? '' : String(Number(input) / secondsPerUnit[unit] / basePerSecond)
+export function multiplierFromPerMinute(input: string, basePerSecond: number) {
+    return input.trim() === '' ? '' : String(Number(input) / 60 / basePerSecond)
 }
 
 export function aggregateRates(items: ProductRate[]): ProductRate[] {

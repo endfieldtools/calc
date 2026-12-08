@@ -4,18 +4,17 @@ import { materialNames } from './data/materialNames'
 import { regionResourceInputItems, regionVersionResourceMaximum, type ResourceInputKey, type ResourceInputValues } from './data/resourceInputConfig'
 import { productImage } from './integration/productImages'
 import { productName } from './integration/labels'
-import { displayRate, formatRate, secondsPerUnit, unitLabels, type RateUnit } from './integration/rates'
+import { toPerMinute, formatRate } from './integration/rates'
 
 type Props = {
     mode: 'manual' | 'maximum'
     values: ResourceInputValues
-    unit: RateUnit
     regionId: number
     onApply: (values: ResourceInputValues) => void
     onClose: () => void
 }
 
-export default function ResourceInputDialog({ mode, values, unit, regionId, onApply, onClose }: Props) {
+export default function ResourceInputDialog({ mode, values, regionId, onApply, onClose }: Props) {
     const resourceItems = regionResourceInputItems[regionId] ?? []
     const maximum = regionVersionResourceMaximum[regionId]
     const dialogRef = useRef<HTMLDialogElement>(null)
@@ -24,12 +23,12 @@ export default function ResourceInputDialog({ mode, values, unit, regionId, onAp
     const errorId = useId()
     const maximumMode = mode === 'maximum'
     const [draft, setDraft] = useState<Record<ResourceInputKey, string>>(() => ({
-        originium: String(displayRate(values.originium, unit)),
-        amethyst: String(displayRate(values.amethyst, unit)),
-        ferrium: String(displayRate(values.ferrium, unit)),
-        cuprium: String(displayRate(values.cuprium, unit)),
-        xiragen: String(displayRate(values.xiragen, unit)),
-        inergen: String(displayRate(values.inergen, unit)),
+        originium: String(toPerMinute(values.originium)),
+        amethyst: String(toPerMinute(values.amethyst)),
+        ferrium: String(toPerMinute(values.ferrium)),
+        cuprium: String(toPerMinute(values.cuprium)),
+        xiragen: String(toPerMinute(values.xiragen)),
+        inergen: String(toPerMinute(values.inergen)),
     }))
     const maximumValues: ResourceInputValues = {
         originium: (maximum?.perMinute.originium ?? NaN) / 60,
@@ -39,10 +38,10 @@ export default function ResourceInputDialog({ mode, values, unit, regionId, onAp
         xiragen: (maximum?.perMinute.xiragen ?? NaN) / 60,
         inergen: (maximum?.perMinute.inergen ?? NaN) / 60,
     }
-    const validValue = (value: number) => Number.isFinite(value) && value >= 0 && Number.isFinite(value * 3600)
+    const validValue = (value: number) => Number.isFinite(value) && value >= 0 && Number.isFinite(toPerMinute(value))
     const invalid = (key: ResourceInputKey) => maximumMode
         ? !validValue(maximumValues[key])
-        : draft[key].trim() === '' || !validValue(Number(draft[key]) / secondsPerUnit[unit])
+        : draft[key].trim() === '' || !validValue(Number(draft[key]) / 60)
     const valid = resourceItems.length > 0 && resourceItems.every(item => !invalid(item.key))
 
     useEffect(() => {
@@ -62,7 +61,7 @@ export default function ResourceInputDialog({ mode, values, unit, regionId, onAp
         if (!valid) return
         const updatedValues = { ...values }
         for (const { key } of resourceItems) {
-            updatedValues[key] = maximumMode ? maximumValues[key] : Number(draft[key]) / secondsPerUnit[unit]
+            updatedValues[key] = maximumMode ? maximumValues[key] : Number(draft[key]) / 60
         }
         onApply(updatedValues)
     }
@@ -77,7 +76,7 @@ export default function ResourceInputDialog({ mode, values, unit, regionId, onAp
         }}>
         <header className="route-dialog-header">
             <div><h2 id={headingId}>{maximumMode ? `${maximum?.regionName ?? ''} 버전 ${maximum?.version ?? '미설정'} 최대값 확인` : `${maximum?.regionName ?? ''} 자원 직접 입력`}</h2>
-                <p id={descriptionId}>{maximumMode ? '각 값이 원하는 값인지 확인한 뒤 적용해 주세요.' : '각 자원의 값을 입력한 뒤 적용해 주세요.'} ({unitLabels[unit]}당)</p></div>
+                <p id={descriptionId}>{maximumMode ? '각 값이 원하는 값인지 확인한 뒤 적용해 주세요.' : '각 자원의 값을 입력한 뒤 적용해 주세요.'} (분당)</p></div>
             <button type="button" onClick={onClose} autoFocus aria-label="자원 입력 팝업 닫기">닫기</button>
         </header>
         <form className="resource-input-form" onSubmit={event => { event.preventDefault(); apply() }}>
@@ -85,7 +84,7 @@ export default function ResourceInputDialog({ mode, values, unit, regionId, onAp
                 <div className="resource-input-grid resource-input-grid--dialog">
                     {resourceItems.map(({ key, productId }) => <div className="resource-input-card" key={key}>
                         <img src={productImage(productId)} alt="" width={64} height={64} />
-                        {maximumMode ? <><span>{materialNames[key] ?? productName(productId)}</span><strong>{formatRate(displayRate(maximumValues[key], unit))}</strong></>
+                        {maximumMode ? <><span>{materialNames[key] ?? productName(productId)}</span><strong>{formatRate(toPerMinute(maximumValues[key]))}</strong></>
                             : <label className="resource-input-field"><span>{materialNames[key] ?? productName(productId)}</span>
                                 <input type="number" min="0" step="any" required value={draft[key]}
                                     aria-invalid={invalid(key)} aria-describedby={invalid(key) ? errorId : undefined}

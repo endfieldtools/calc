@@ -40,6 +40,7 @@ const productImages: Partial<Record<string, string>> = {
     [Product.Clean_Lucidolite_Gas]: new URL('../Product_photo/CleanLucidoliteGas.png', import.meta.url).href,
     [Product.Turbid_Lucidolite_Gas]: new URL('../Product_photo/TurbidLucidoliteGas.png', import.meta.url).href,
     [Product.Equiragen]: new URL('../Product_photo/Equiragen.png', import.meta.url).href,
+    [Product.Equprium_Gas]: new URL('../Product_photo/EqupriumGas.png', import.meta.url).href,
 
 
     // 고체

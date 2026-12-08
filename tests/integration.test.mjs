@@ -7,7 +7,7 @@ import { regionGoodsData } from '../src/data/RegionGoodsData.ts'
 import { ValleyIVGoods } from '../src/data/ValleyIV_goods.ts'
 import { WulingGoods } from '../src/data/Wuling_goods.ts'
 import { createProductionPlan, calculationOptions, baseRate } from '../src/integration/productionPlan.ts'
-import { aggregateRates, displayRate, multiplierFromRate } from '../src/integration/rates.ts'
+import { aggregateRates, toPerMinute, multiplierFromPerMinute } from '../src/integration/rates.ts'
 import { calculateResources } from '../src/Utility/calculateRecipeResources.ts'
 import App from '../src/App.tsx'
 import ResourceResults from '../src/ResourceResults.tsx'
@@ -126,7 +126,7 @@ test('route popup previews real inputs, coproducts, operating quantities and mis
     const goods = wuling.find(goods => goods.productId === Product.Cuprium_Part)
     assert.ok(goods)
     const html = renderToStaticMarkup(createElement(RecipeRouteContent, {
-        goods, rowIndex: 1, perSecond: baseRate(goods), unit: 'per-hour', recipeChoices: {}, onApply() {}, onClose() {},
+        goods, rowIndex: 1, perSecond: baseRate(goods), recipeChoices: {}, onApply() {}, onClose() {},
     }))
     assert.match(html, /생산 항목 2/)
     assert.match(html, /투입물/)
@@ -188,7 +188,7 @@ test('both forges provide usable routes through the same calculator and on-scree
     const plan = createProductionPlan([item(Product.Xiranite, '1')], wuling)
     const html = renderToStaticMarkup(createElement(RecipeRouteContent, {
         goods: plan.rows[0].goods, rowIndex: 0, perSecond: plan.rows[0].perSecond,
-        unit: 'per-minute', recipeChoices: {}, onApply() {}, onClose() {},
+        recipeChoices: {}, onApply() {}, onClose() {},
     }))
     assert.equal((html.match(/<strong>천화로<\/strong>/g) ?? []).length, 2)
     assert.match(html, /카본 조각/)
@@ -215,15 +215,13 @@ test('duplicate products and inactive rows: global totals equal the sum of indiv
     assert.equal(plan.rows[2].result, null)
 })
 
-test('minute/hour display and direct quantity input retain the same production rate', () => {
+test('per-minute display and direct quantity input retain the same production rate', () => {
     const base = baseRate(valley.find(goods => goods.productId === lcBattery))
-    close(Number(multiplierFromRate('360', base, 'per-hour')), 1)
-    close(Number(multiplierFromRate('6', base, 'per-minute')), 1)
-    close(displayRate(base, 'per-minute'), 6)
-    close(displayRate(base, 'per-hour'), 360)
+    close(Number(multiplierFromPerMinute('6', base)), 1)
+    close(toPerMinute(base), 6)
     const doubleYield = wuling.find(goods => goods.productId === Product.Cuprium_Part)
-    close(displayRate(baseRate(doubleYield), 'per-minute'), 12)
-    close(Number(multiplierFromRate('720', baseRate(doubleYield), 'per-hour')), 1)
+    close(toPerMinute(baseRate(doubleYield)), 12)
+    close(Number(multiplierFromPerMinute('12', baseRate(doubleYield))), 1)
 })
 
 test('blank and zero are inactive; negative, nonfinite and overflowing amounts are reported', () => {
@@ -279,8 +277,8 @@ test('all transmuting recipes are registered in both directions with the same op
             const matching = to.filter(recipe => recipe.require[0] === original.yield[0] && recipe.yield[0] === original.require[0])
             assert.equal(matching.length, 1, original.name)
             const [reverseRecipe] = matching
-            assert.deepEqual(reverseRecipe.requireCost, original.requireCost)
-            assert.deepEqual(reverseRecipe.yieldQuantity, original.yieldQuantity)
+            assert.deepEqual(reverseRecipe.requireCost, original.yieldQuantity)
+            assert.deepEqual(reverseRecipe.yieldQuantity, original.requireCost)
             assert.deepEqual(reverseRecipe.operatingInputs, original.operatingInputs)
             assert.equal(reverseRecipe.duration, original.duration)
         }
@@ -291,8 +289,8 @@ test('all transmuting recipes are registered in both directions with the same op
         recipeChoices: { [Product.Heavy_Xiranite]: facilityKey(Product.Heavy_Xiranite, 'SGTransmutingUnit') },
     })
     assert.equal(heavy.complete, true)
-    close(rate(heavy, Product.Heavy_Xiragen), 2)
-    close(rate(heavy, Product.Xiragen), 1)
+    close(rate(heavy, Product.Heavy_Xiragen), 12.5)
+    close(rate(heavy, Product.Xiragen), 2.5)
 
     const liquidChoice = facilityKey(Product.Liquid_Xiranite, 'LGTransmutingUnit')
     const loop = calculateResources(Product.Liquid_Xiranite, 1, calculationOptions({
@@ -328,21 +326,22 @@ test('a production cycle identifies the affected choices and clears after switch
     const request = [item(Product.SC_Wuling_Battery, '1')]
     const renderResults = recipeChoices => {
         const plan = createProductionPlan(request, wuling, recipeChoices)
-        const html = renderToStaticMarkup(createElement(ResourceResults, { plan, unit: 'per-minute', recipeChoices, onRecipeChange() {} }))
+        const html = renderToStaticMarkup(createElement(ResourceResults, { plan, recipeChoices, onRecipeChange() {} }))
         const popup = renderToStaticMarkup(createElement(RecipeRouteContent, {
             goods: plan.rows[0].goods, rowIndex: 0, perSecond: plan.rows[0].perSecond,
-            unit: 'per-minute', recipeChoices, onApply() {}, onClose() {},
+            recipeChoices, onApply() {}, onClose() {},
         }))
         return { result: plan.result, html, popup }
     }
     const blocked = renderResults(choices)
     assert.equal(blocked.result.status, 'cyclic-dependency')
-    assert.match(blocked.html, /양정 폐액 → 오염수 → 양정 폐액/)
-    assert.match(blocked.html, /부분 계산 결과/)
+    assert.doesNotMatch(blocked.html, /순환 경로|양정 폐액 → 오염수 → 양정 폐액/)
+    assert.doesNotMatch(blocked.html, /부분 계산 결과/)
     assert.match(blocked.html, /생산 항목 1 · 중용량 무릉 배터리 경로 변경/)
     assert.match(blocked.popup, /오염수 공급 경로/)
     assert.match(blocked.popup, /연마기/)
-    assert.equal((blocked.popup.match(/현재 선택이 순환 경로에 포함됩니다/g) ?? []).length, 2)
+    assert.doesNotMatch(blocked.popup, /순환 경로|양정 폐액 → 오염수 → 양정 폐액/)
+    assert.equal((blocked.popup.match(/현재 선택으로는 계산을 완료할 수 없습니다/g) ?? []).length, 2)
     assert.equal(rate(blocked.result, 'cuprium ore'), 0)
 
     const alternate = candidatesFor('sewage').find(route => route.facility === 'refiningUnit')
@@ -387,78 +386,74 @@ test('Pyrrolite parts expand through gas-to-solid with reactor gas, and reject t
 
 test('rendered app preserves the three original sections and exposes the connected quantity controls', () => {
     const html = renderToStaticMarkup(createElement(App))
-    for (const text of ['거점 정보', '생산 설정', '계산 결과', '목표 생산량', '분당', '시간당', '자원 입력값', '부산물 합계']) {
+    for (const text of ['거점 정보', '생산 설정', '계산 결과', '목표 생산량', '자원 입력값', '부산물 합계']) {
         assert.ok(html.includes(text), text)
     }
     const plan = createProductionPlan([item(lcBattery, '1')], valley)
-    const results = renderToStaticMarkup(createElement(ResourceResults, { plan, unit: 'per-hour', recipeChoices: {}, onRecipeChange() {} }))
-    assert.ok(results.includes('3,600'))
-    assert.ok(results.includes('1,800'))
+    const results = renderToStaticMarkup(createElement(ResourceResults, { plan, recipeChoices: {}, onRecipeChange() {} }))
+    assert.match(results, /<strong>60<\/strong>/)
+    assert.match(results, /<strong>30<\/strong>/)
+    assert.ok(!html.includes('rate-unit-toggle'))
+    assert.ok(html.includes('credit-unit-toggle'))
+    assert.ok(html.includes('관리권 결과 표시 단위'))
     assert.ok(!results.includes('계산 완료'))
     assert.ok(!results.includes('calculation-status'))
     assert.ok(!html.includes('production-quantities'))
     assert.ok(!html.includes('단위를 바꿔도 설정한 생산 속도는 유지됩니다.'))
 })
 
-test('blank and zero production render zero quantities in the target view in either display unit', () => {
+test('blank and zero production render zero per-minute quantities in the target view', () => {
     for (const multiplierInput of ['', '0']) {
         const plan = createProductionPlan([item(lcBattery, multiplierInput)], valley)
-        for (const unit of ['per-minute', 'per-hour']) {
-            const html = renderToStaticMarkup(createElement(Production, {
-                rowIndex: 0, goodsList: valley, multiplierInput,
-                calculation: plan.rows[0], unit, onGoodsChange() {}, onMultiplierChange() {},
-            }))
-            const tables = html.match(/<table\b[^>]*>[\s\S]*?<\/table>/g)
-            const configured = tables.find(table => table.includes('<caption>설정 자원 소모량</caption>'))
-            assert.ok(configured.includes('오리지늄 광석'))
-            assert.ok(configured.includes('자수정 광석'))
-            assert.deepEqual([...configured.matchAll(/<td>(.*?)<\/td>/g)].map(match => match[1]), ['0', '0'])
-            assert.ok(!html.includes('input-error'))
-            assert.ok(!html.includes('<dt>기본 생산량</dt>'))
-            assert.ok(!html.includes('<dt>설정 생산량</dt>'))
-            assert.ok(!html.includes('<caption>기본 자원 소모량</caption>'))
-        }
+        const html = renderToStaticMarkup(createElement(Production, {
+            rowIndex: 0, goodsList: valley, multiplierInput,
+            calculation: plan.rows[0], onGoodsChange() {}, onMultiplierChange() {},
+        }))
+        const tables = html.match(/<table\b[^>]*>[\s\S]*?<\/table>/g)
+        const configured = tables.find(table => table.includes('<caption>설정 자원 소모량</caption>'))
+        assert.ok(configured.includes('오리지늄 광석'))
+        assert.ok(configured.includes('자수정 광석'))
+        assert.deepEqual([...configured.matchAll(/<td>(.*?)<\/td>/g)].map(match => match[1]), ['0', '0'])
+        assert.ok(!html.includes('input-error'))
+        assert.ok(!html.includes('<dt>기본 생산량</dt>'))
+        assert.ok(!html.includes('<dt>설정 생산량</dt>'))
+        assert.ok(!html.includes('<caption>기본 자원 소모량</caption>'))
     }
 })
 
 test('the resource switch renders only the selected base or target quantities', () => {
     const plan = createProductionPlan([item(lcBattery, '2')], valley)
-    for (const unit of ['per-minute', 'per-hour']) {
-        const factor = unit === 'per-hour' ? 60 : 1
-        for (const view of ['base', 'target']) {
-            const html = renderToStaticMarkup(createElement(ResourceConsumption, {
-                calculation: plan.rows[0], unit, view, onViewChange() {},
-            }))
-            const amountFactor = view === 'target' ? 2 : 1
-            const values = [...html.matchAll(/<td>(.*?)<\/td>/g)].map(match => Number(match[1].replaceAll(',', ''))).sort((a, b) => a - b)
-            assert.deepEqual(values, [30, 60].map(value => value * amountFactor * factor))
-            assert.equal((html.match(/<table\b/g) ?? []).length, 1)
-            assert.ok(html.includes(`<caption>${view === 'base' ? '기본' : '설정'} 자원 소모량</caption>`))
-            assert.ok(html.includes(`aria-pressed="true">${view === 'base' ? '기본' : '목표'}</button>`))
-            assert.ok(!html.includes('기본 관리권 생산량'))
-        }
+    for (const view of ['base', 'target']) {
+        const html = renderToStaticMarkup(createElement(ResourceConsumption, {
+            calculation: plan.rows[0], view, onViewChange() {},
+        }))
+        const amountFactor = view === 'target' ? 2 : 1
+        const values = [...html.matchAll(/<td>(.*?)<\/td>/g)].map(match => Number(match[1].replaceAll(',', ''))).sort((a, b) => a - b)
+        assert.deepEqual(values, [30, 60].map(value => value * amountFactor))
+        assert.equal((html.match(/<table\b/g) ?? []).length, 1)
+        assert.ok(html.includes(`<caption>${view === 'base' ? '기본' : '설정'} 자원 소모량</caption>`))
+        assert.ok(html.includes(`aria-pressed="true">${view === 'base' ? '기본' : '목표'}</button>`))
+        assert.ok(!html.includes('기본 관리권 생산량'))
     }
 })
 
 test('production resource columns show four or more resources in one quantity row without axis text', () => {
     const products = ['originium ore', 'amethyst ore', 'ferrium ore', 'cuprium ore', 'clean water']
     for (const count of [4, 5]) {
-        for (const unit of ['per-minute', 'per-hour']) {
-            const seconds = unit === 'per-minute' ? 60 : 3600
-            const rates = products.slice(0, count).map((product, index) => ({ product, perSecond: index + 1 }))
-            const html = renderToStaticMarkup(createElement(ResourceTable, {
-                title: '설정 자원 소모량', rates, unit, layout: 'columns',
-            }))
-            const header = html.match(/<thead>([\s\S]*?)<\/thead>/)[1]
-            const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)[1]
-            assert.equal((header.match(/<th scope="col">/g) ?? []).length, count)
-            assert.equal((body.match(/<tr>/g) ?? []).length, 1)
-            assert.deepEqual([...body.matchAll(/<td>(.*?)<\/td>/g)].map(match => Number(match[1].replaceAll(',', ''))).sort((a, b) => a - b),
-                rates.map(rate => rate.perSecond * seconds))
-            assert.ok(!html.includes('<th scope="col">자원</th>'))
-            assert.ok(!html.includes('소모량 / 분'))
-            assert.ok(!html.includes('소모량 / 시간'))
-        }
+        const seconds = 60
+        const rates = products.slice(0, count).map((product, index) => ({ product, perSecond: index + 1 }))
+        const html = renderToStaticMarkup(createElement(ResourceTable, {
+            title: '설정 자원 소모량', rates, layout: 'columns',
+        }))
+        const header = html.match(/<thead>([\s\S]*?)<\/thead>/)[1]
+        const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)[1]
+        assert.equal((header.match(/<th scope="col">/g) ?? []).length, count)
+        assert.equal((body.match(/<tr>/g) ?? []).length, 1)
+        assert.deepEqual([...body.matchAll(/<td>(.*?)<\/td>/g)].map(match => Number(match[1].replaceAll(',', ''))).sort((a, b) => a - b),
+            rates.map(rate => rate.perSecond * seconds))
+        assert.ok(!html.includes('<th scope="col">자원</th>'))
+        assert.ok(!html.includes('소모량 / 분'))
+        assert.ok(!html.includes('소모량 / 시간'))
     }
 })
 
@@ -475,7 +470,7 @@ test('the selected image-and-text layout pairs all four resource images with vis
         const resources = aggregateRates(result.requiredInputs)
         assert.equal(resources.length, 4)
         const html = renderToStaticMarkup(createElement(ResourceConsumption, {
-            calculation: plan.rows[0], unit: 'per-minute', view, onViewChange() {},
+            calculation: plan.rows[0], view, onViewChange() {},
         }))
         const header = html.match(/<thead>([\s\S]*?)<\/thead>/)[1]
         const cells = [...header.matchAll(/<th scope="col">([\s\S]*?)<\/th>/g)].map(match => match[1])
@@ -494,7 +489,7 @@ test('resources without registered images retain their names and quantities with
         { product: Product.Sandleaf, perSecond: 2 },
         { product: Product.Wood, perSecond: 3 },
     ]
-    const html = renderToStaticMarkup(createElement(ResourceTable, { title: '설정 자원 소모량', rates, unit: 'per-minute', layout: 'columns' }))
+    const html = renderToStaticMarkup(createElement(ResourceTable, { title: '설정 자원 소모량', rates, layout: 'columns' }))
     const header = html.match(/<thead>([\s\S]*?)<\/thead>/)[1]
     assert.equal((header.match(/<img\b/g) ?? []).length, 2)
     assert.equal((header.match(/<span>/g) ?? []).length, 3)
@@ -505,6 +500,6 @@ test('resources without registered images retain their names and quantities with
     assert.ok(!header.includes('undefined'))
     const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)[1]
     assert.deepEqual([...body.matchAll(/<td>(.*?)<\/td>/g)].map(match => Number(match[1])).sort((a, b) => a - b), [60, 120, 180])
-    const rows = renderToStaticMarkup(createElement(ResourceTable, { title: '전체 자원 소모량', rates, unit: 'per-minute' }))
+    const rows = renderToStaticMarkup(createElement(ResourceTable, { title: '전체 자원 소모량', rates }))
     assert.equal((rows.match(/<img\b/g) ?? []).length, 0)
 })

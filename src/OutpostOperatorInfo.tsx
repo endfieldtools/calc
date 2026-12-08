@@ -3,9 +3,14 @@ import { getOperatorPhoto } from "./data/operatorPhoto"
 import { useId, useState } from "react"
 import OperatorSelectDialog from "./OperatorSelectDialog"
 
-type Props = { onOperatorChange: (value: number) => void; operatorIndex: number; outpostName: string }
+type Props = {
+    onOperatorChange: (value: number) => void
+    operatorIndex: number
+    outpostName: string
+    outpostTraits: readonly string[]
+}
 
-function OutpostOperatorInfo({onOperatorChange, operatorIndex, outpostName}: Props) {
+function OutpostOperatorInfo({onOperatorChange, operatorIndex, outpostName, outpostTraits}: Props) {
     const labelId = useId()
     const [isOpen, setIsOpen] = useState(false)
     const selected = operatorList.operators[operatorIndex]
@@ -18,7 +23,7 @@ function OutpostOperatorInfo({onOperatorChange, operatorIndex, outpostName}: Pro
                 <img className="operator-preview" src={getOperatorPhoto(selected.id)} alt="" />
                 <span>{selected.name}</span>
             </button>
-            {isOpen && <OperatorSelectDialog selectedId={selected.id} outpostName={outpostName}
+            {isOpen && <OperatorSelectDialog selectedId={selected.id} outpostName={outpostName} outpostTraits={outpostTraits}
                 onClose={() => setIsOpen(false)} onSelect={operatorId => {
                     const index = operatorList.operators.findIndex(operator => operator.id === operatorId)
                     if (index !== -1) onOperatorChange(index)

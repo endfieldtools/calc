@@ -91,6 +91,7 @@ export const Product = {
     Clean_Lucidolite_Gas: 'clean lucidolite gas',
     Turbid_Lucidolite_Gas: 'turbid lucidolite gas',
     Equiragen: 'equiragen',
+    Equprium_Gas: 'equprium gas',
 
     LC_Valley_Battery: 'LC Valley battery',
     SC_Valley_Battery: 'SC Valley battery',

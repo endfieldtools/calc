@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CalculationResult } from './Utility/calculateRecipeResources'
-import { aggregateRates, displayRate, formatRate, unitLabels, type RateUnit } from './integration/rates'
+import { aggregateRates, toPerMinute, formatRate } from './integration/rates'
 import { productName } from './integration/labels'
 
-type Props = { result: CalculationResult | null; unit: RateUnit; productName: string }
+type Props = { result: CalculationResult | null; productName: string }
 
-export default function BaseResourceInfo({ result, unit, productName: goodsName }: Props) {
+export default function BaseResourceInfo({ result, productName: goodsName }: Props) {
     const tooltipId = useId()
     const buttonRef = useRef<HTMLButtonElement>(null)
     const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -80,9 +80,9 @@ export default function BaseResourceInfo({ result, unit, productName: goodsName 
         {position && createPortal(<div id={tooltipId} role="tooltip" className="base-resource-tooltip" style={position}
             onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
             <strong>기본 자원 소모량</strong>
-            <p>생산량 1배수 · {unitLabels[unit]}당</p>
+            <p>생산량 1배수 · 분당</p>
             {rates.length ? <dl>{rates.map(rate => <div key={rate.product}>
-                <dt>{productName(rate.product)}</dt><dd>{formatRate(displayRate(rate.perSecond, unit))}</dd>
+                <dt>{productName(rate.product)}</dt><dd>{formatRate(toPerMinute(rate.perSecond))}</dd>
             </div>)}</dl> : <p>확인 가능한 소모 자원이 없습니다.</p>}
             {result && !result.complete && <p className="calculation-note">생산 경로 확인이 필요한 부분 결과입니다.</p>}
         </div>, document.body)}

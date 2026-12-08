@@ -1,35 +1,25 @@
-import { useContext, useEffect, useId, useState } from "react"
-import { operatorList } from "./data/operator"
+import { useContext, useId } from "react"
 import { regionData } from "./data/RegionData"
 import { RegionContext } from "./RegionContext"
 import OutpostLevelInfo from "./OutpostLevelInfo"
 import OutpostDefenseInfo from "./OutpostDefenseInfo"
 import OutpostOperatorInfo from "./OutpostOperatorInfo"
+import { formatNumber } from "./Utility/formatNumber"
+import { getOutpostProduction, type OutpostSettings } from "./integration/calculatorSettings"
 
 type Props = {
     outpostId: number
-    onChange: (index: number, value: number) => void
+    settings: OutpostSettings
+    onSettingsChange: (patch: Partial<OutpostSettings>) => void
 }
 
-function Outpost({ outpostId, onChange }: Props) {
+function Outpost({ outpostId, settings, onSettingsChange }: Props) {
     const headingId = useId()
-    const [level, setLevel] = useState(0)
-    const [defense, setDefense] = useState(0)
-    const [operatorIndex, setOperatorIndex] = useState(0)
+    const { level, defense, operatorIndex } = settings
     const regionId = useContext(RegionContext)
     const outpost = regionData[regionId].outposts[outpostId]
-    const traits = operatorList.operators[operatorIndex].traits
-    const baseProduction = outpost.status[level].baseProduction
-    const stockBonus = traits.includes(outpost.traits.stock) ? 20 : 0
-    const earningBonus = traits.includes(outpost.traits.earning) ? 20 : 0
-    const defenseBonus = outpost.defense[defense].bonus
-    const averageCredit = Math.round(
-        baseProduction * (1 + stockBonus / 100) * (1 + earningBonus / 100) * (1 + defenseBonus / 100),
-    )
-
-    useEffect(() => {
-        onChange(outpostId, averageCredit)
-    }, [averageCredit, onChange, outpostId])
+    // 거점 관리권 원본과 합계 전달값은 시간당 기준으로 보존합니다.
+    const { baseProduction, stockBonus, earningBonus, averageCredit } = getOutpostProduction(regionId, outpostId, settings)
 
     return (
         <div className="outpost-content" role="group" aria-labelledby={headingId}>
@@ -43,14 +33,15 @@ function Outpost({ outpostId, onChange }: Props) {
                         <p>{outpost.traits.prosperity}</p>
                     </div>
                 </div>
-                <OutpostLevelInfo outpostName={outpost.name} level={level} onLevelChange={setLevel} />
-                <OutpostDefenseInfo outpostName={outpost.name} defense={defense} onDefenseChange={setDefense} />
-                <OutpostOperatorInfo onOperatorChange={setOperatorIndex} operatorIndex={operatorIndex} outpostName={outpost.name} />
+                <OutpostLevelInfo outpostName={outpost.name} level={level} onLevelChange={value => onSettingsChange({ level: value })} />
+                <OutpostDefenseInfo outpostName={outpost.name} defense={defense} onDefenseChange={value => onSettingsChange({ defense: value })} />
+                <OutpostOperatorInfo onOperatorChange={value => onSettingsChange({ operatorIndex: value })} operatorIndex={operatorIndex} outpostName={outpost.name}
+                    outpostTraits={[outpost.traits.earning, outpost.traits.stock, outpost.traits.prosperity]} />
                 <div>
-                    <p>기본 생산량: {baseProduction}</p>
+                    <p>기본 생산량: {formatNumber(baseProduction)}</p>
                     <p>추가 생산량: {stockBonus}%</p>
                     <p>추가 산출량: {earningBonus}%</p>
-                    <p>평균 생산량: {averageCredit}</p>
+                    <p>평균 생산량: {formatNumber(averageCredit)}</p>
                 </div>
             </div>
         </div>

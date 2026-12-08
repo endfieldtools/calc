@@ -1,16 +1,16 @@
 import { useId } from "react"
 import type { Product } from "./data/ProductCatalog"
-import { displayRate, multiplierFromRate, unitLabels, type RateUnit } from "./integration/rates"
+import { toPerMinute, multiplierFromPerMinute } from "./integration/rates"
 import { baseRate, isValidMultiplier } from "./integration/productionPlan"
 
-type Props = { number: string; onNumberChange: (value: string) => void; goods: Product; unit: RateUnit }
+type Props = { number: string; onNumberChange: (value: string) => void; goods: Product }
 
-function Multiplier({ number, onNumberChange, goods, unit }: Props) {
+function Multiplier({ number, onNumberChange, goods }: Props) {
     const errorId = useId()
     const basePerSecond = baseRate(goods)
-    const baseQuantity = displayRate(basePerSecond, unit)
+    const baseQuantity = toPerMinute(basePerSecond)
     const empty = number.trim() === ''
-    const valid = empty || (isValidMultiplier(number) && Number.isFinite(basePerSecond * Number(number) * 3600))
+    const valid = empty || (isValidMultiplier(number) && Number.isFinite(basePerSecond * Number(number) * 60))
     const quantity = valid && !empty ? baseQuantity * Number(number) : null
 
     return (
@@ -30,10 +30,10 @@ function Multiplier({ number, onNumberChange, goods, unit }: Props) {
                 />
             </label>
             <label>
-                <span>목표 생산량 (개 / {unitLabels[unit]})</span>
+                <span>목표 생산량 (개 / 분)</span>
                 <input type="number" min="0" step="any"
                     value={quantity === null ? '' : String(quantity)}
-                    onChange={event => onNumberChange(multiplierFromRate(event.target.value, basePerSecond, unit))}
+                    onChange={event => onNumberChange(multiplierFromPerMinute(event.target.value, basePerSecond))}
                     aria-invalid={!valid}
                     aria-describedby={!valid ? errorId : undefined} />
             </label>
